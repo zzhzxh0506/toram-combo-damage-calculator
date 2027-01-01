@@ -1536,6 +1536,7 @@ function comboMpBudget(res, slots) {
     const ci = cs.findIndex(c => (c.n || '').includes('月光之刃'));
     return ci >= 0 && compOn(s, ci);
   };
+  const stackVal = (s, st) => (s.stacks && s.stacks[st.id] != null && s.stacks[st.id] !== '') ? num(s.stacks[st.id]) : num(st.default != null ? st.default : (st.min != null ? st.min : 0));
   let baseCost = res && res.mp ? (num(res.mp.total) || 0) : 0;
   let extraCost = 0, recover = 0, horizonRecover = 0;
   const notes = [];
@@ -1591,14 +1592,18 @@ function comboMpBudget(res, slots) {
       }
     }
     if (sk.en === 'Shell Break' && s.extras && s.extras[0]) addRec(up100(400), '穿甲降防成功');
-    if (sk.en === 'MP Charge') addRec(up100(200 + 10 * lv), '魔力充填');
-    if (sk.en === 'Maximizer') addRec(up100(1500), '魔力灌充');
+    if (sk.en === 'MP Charge') addRec(up100(200 + 10 * lv + (state.weaponMain === 'magic-device' ? 50 : 0)), '魔力充填' + (state.weaponMain === 'magic-device' ? '(魔导具+50)' : ''));
+    if (sk.en === 'Maximizer') {
+      const maxiMp = state.weaponMain === 'staff' ? 1500 : (state.weaponMain === 'magic-device' ? 1700 : 1000);
+      addRec(up100(maxiMp), '魔力灌充' + (state.weaponMain === 'staff' || state.weaponMain === 'magic-device' ? '(主手加成)' : ''));
+    }
     if (sk.en === 'Sprite Shield') addRec(up100(100), '灵魂护盾');
     if (sk.en === 'Soul Hunter') {
       const st = (sk.stacks || [])[0];
       if (st) {
-        const stk = (s.stacks && s.stacks[st.id] != null) ? num(s.stacks[st.id]) : num(st.default != null ? st.default : (st.min != null ? st.min : 0));
-        addRec(up100(stk * 5 * lv), '猎魂');
+        const stk = stackVal(s, st);
+        const magicWeapon = state.weaponMain === 'staff' || state.weaponMain === 'magic-device';
+        addRec(up100(stk * (magicWeapon ? 10 : 5) * lv), '猎魂' + (magicWeapon ? '(法杖/魔导具×2)' : ''));
       }
     }
     if (sk.en === 'Soul Stream') {
@@ -1607,6 +1612,33 @@ function comboMpBudget(res, slots) {
         const stk = (s.stacks && s.stacks[st.id] != null) ? num(s.stacks[st.id]) : num(st.default != null ? st.default : (st.min != null ? st.min : 0));
         addRec(up100(stk * 100), '灵力流弹');
       }
+    }
+    if (sk.en === 'Terrablast') {
+      let gh = 0;
+      for (let j = 0; j < idx; j++) {
+        const pj = seq[j]; if (!pj || !pj.skill) continue;
+        if (pj.skill.en === 'God Hand' || pj.skill.en === 'Goliath Punch') {
+          const st = (pj.skill.stacks || []).find(x => (x.n || '').includes('加倍奉還'));
+          if (st) gh = Math.max(gh, stackVal(pj, st));
+        }
+      }
+      gh = Math.min(3, Math.max(0, gh));
+      if (gh > 0) addRec(up100(100 * gh), '碎地之技·神之手' + gh + '层');
+    }
+    if (sk.en === 'Chakra') {
+      const kn = state.weaponMain === 'knuckle' || state.asuraWeapon === 'main';
+      addRec(up100(50 + (kn ? 50 : 0)), '经络脉轮' + (kn ? '(拳套)' : ''));
+    }
+    if (sk.en === 'Storm Blaze') {
+      const st = (sk.stacks || [])[0];
+      if (st) {
+        const stk = Math.max(0, Math.min(10, stackVal(s, st)));
+        if (stk > 0) addRec(up100(stk * stk * 4), '风暴烈焰' + stk + '层');
+      }
+    }
+    if (sk.en === 'Spirited Dance') {
+      const prev = seq.slice(0, idx).some(x => x && x.skill && x.skill.en === 'Spirited Dance');
+      if (!prev) addRec(up100(50 + 5 * lv), '援助之舞(首次)');
     }
     if (sk.en === 'L Boomerang') addRec(up100(100), 'L回旋镖返回');
     if (sk.n === '魔法小刀' || sk.nz === '魔法小刀' || sk.en === 'Magic Knife') {
