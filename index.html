@@ -78,6 +78,11 @@
   h1{font-family:var(--serif);font-size:25px;margin:0;letter-spacing:.5px;font-weight:700;color:#4d3742}
   h1 span{color:var(--pink-2);text-shadow:0 0 18px rgba(255,143,196,.35)}
   .sub{color:var(--dim);font-size:11.5px;letter-spacing:.8px;margin-top:4px}
+  .verline{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}
+  .verdian{width:7px;height:7px;border-radius:50%;background:#8fd6a5;box-shadow:0 0 0 2px rgba(143,214,165,.22);flex:0 0 auto}
+  .vercur{font-size:11px;color:var(--dim);letter-spacing:.5px}
+  button.verbtn{font-size:10.5px;padding:3px 10px;border-radius:999px;line-height:1.35;letter-spacing:.3px}
+  button.verbtn.update{background:linear-gradient(180deg,#ff9cc6,#f06d9f);border-color:#ff8fbe;color:#fff;font-weight:700;box-shadow:0 6px 16px -8px rgba(242,109,159,.7)}
   .spacer{flex:1}
   button{font-family:inherit;font-size:12.5px;color:var(--gold-2);cursor:pointer;transition:.18s;
     background:linear-gradient(180deg,#ffffff,#f2f6fd);border:1px solid var(--line-strong);
@@ -367,6 +372,7 @@
     <div class="eyebrow">TORAM ONLINE · COMBO</div>
     <h1>连击伤害计算器</h1>
     <div class="sub" id="dataversion">356 SKILLS</div>
+    <div class="verline"><span class="verdian"></span><span class="vercur" id="verCur">版本 v1.0.10</span><button id="btnCheckUpdate" class="verbtn" title="检查是否为最新版本">检查更新</button></div>
   </div>
   <div class="spacer"></div>
   <button id="btnImport">导入存档 / 角色</button>
@@ -3027,6 +3033,79 @@ load();
 initStatic();
 update();
 window.__calc = { get state() { return state; }, update, calcSlot, computeMP, evalFormula, SKILLS, BY_EN, prorationType, prorStep, BOSSES, chooseBoss, applyBoss, parseImport, charStats, get bossSel() { return bossSel; }, computeCombo, exportComboImage, exportCompareImage, addCompare, compareRows };
+
+/* ===== 版本检查与更新 ===== */
+const APP_VERSION = 10;
+const APP_LABEL = 'v1.0.10';
+const SITE_URL = 'https://zzhzxh0506.github.io/toram-combo-damage-calculator/';
+let latestVersionInfo = null, updateChecking = false;
+const verCurEl = document.getElementById('verCur');
+const btnCheckUpdate = document.getElementById('btnCheckUpdate');
+if (verCurEl) verCurEl.textContent = '版本 ' + APP_LABEL;
+async function fetchLatestVersion() {
+  const ts = Date.now();
+  const urls = location.protocol === 'file:'
+    ? [SITE_URL + 'version.json?t=' + ts]
+    : ['version.json?t=' + ts, SITE_URL + 'version.json?t=' + ts];
+  let lastErr = null;
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (!j || typeof j.version !== 'number') throw new Error('版本数据无效');
+      return j;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('无法连接');
+}
+async function checkUpdate(silent) {
+  if (updateChecking || !btnCheckUpdate) return;
+  updateChecking = true;
+  btnCheckUpdate.disabled = true;
+  if (!silent) btnCheckUpdate.textContent = '检查中…';
+  try {
+    const j = await fetchLatestVersion();
+    if (j.version > APP_VERSION) {
+      latestVersionInfo = j;
+      btnCheckUpdate.textContent = '发现新版本 ' + (j.label || ('v' + j.version)) + ' · 点击更新';
+      btnCheckUpdate.classList.add('update');
+      btnCheckUpdate.title = (j.updated ? ('更新日期：' + j.updated + '，') : '') + '点击立即更新';
+    } else {
+      latestVersionInfo = null;
+      btnCheckUpdate.classList.remove('update');
+      btnCheckUpdate.title = '当前已是最新版本';
+      if (!silent) {
+        btnCheckUpdate.textContent = '已是最新 ✓';
+        setTimeout(() => { if (!latestVersionInfo) btnCheckUpdate.textContent = '检查更新'; }, 2600);
+      }
+    }
+  } catch (e) {
+    if (!silent) {
+      btnCheckUpdate.textContent = '检查失败，点击重试';
+      btnCheckUpdate.title = '无法获取最新版本信息：' + (e && e.message ? e.message : e);
+      setTimeout(() => { if (!latestVersionInfo) btnCheckUpdate.textContent = '检查更新'; }, 3200);
+    }
+  } finally {
+    updateChecking = false;
+    btnCheckUpdate.disabled = false;
+  }
+}
+if (btnCheckUpdate) {
+  btnCheckUpdate.addEventListener('click', () => {
+    if (latestVersionInfo) {
+      const url = SITE_URL + '?v=' + Date.now();
+      if (location.protocol === 'file:') {
+        window.open(url, '_blank');
+      } else {
+        location.href = location.origin + location.pathname + '?v=' + Date.now();
+      }
+      return;
+    }
+    checkUpdate(false);
+  });
+  setTimeout(() => checkUpdate(true), 800);
+}
 </script>
 <script>
 (function(){
