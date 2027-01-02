@@ -378,7 +378,7 @@
     <div class="eyebrow">TORAM ONLINE · COMBO</div>
     <h1>连击伤害计算器</h1>
     <div class="sub" id="dataversion">356 SKILLS</div>
-    <div class="verline"><span class="verdian"></span><span class="vercur" id="verCur">版本 v1.0.11</span><button id="btnCheckUpdate" class="verbtn" title="检查是否为最新版本">检查更新</button></div>
+    <div class="verline"><span class="verdian"></span><span class="vercur" id="verCur">版本 v1.0.12</span><button id="btnCheckUpdate" class="verbtn" title="检查是否为最新版本">检查更新</button></div>
   </div>
   <div class="spacer"></div>
   <button id="btnImport">导入存档 / 角色</button>
@@ -3041,8 +3041,8 @@ update();
 window.__calc = { get state() { return state; }, update, calcSlot, computeMP, evalFormula, SKILLS, BY_EN, prorationType, prorStep, BOSSES, chooseBoss, applyBoss, parseImport, charStats, get bossSel() { return bossSel; }, computeCombo, exportComboImage, exportCompareImage, addCompare, compareRows };
 
 /* ===== 版本检查与更新 ===== */
-const APP_VERSION = 11;
-const APP_LABEL = 'v1.0.11';
+const APP_VERSION = 12;
+const APP_LABEL = 'v1.0.12';
 const SITE_URL = 'https://zzhzxh0506.github.io/toram-combo-damage-calculator/';
 let latestVersionInfo = null, updateChecking = false;
 const verCurEl = document.getElementById('verCur');
@@ -3151,9 +3151,9 @@ if (btnCheckUpdate) {
     shownAt = Date.now();
   }
   function isTipInteractive(t) {
-    if (t.closest('button,a,input,select,textarea,label,summary,option,[role="button"]')) return true;
+    if (t.closest('button,a,input,select,textarea,label,summary,option,[role="button"],.chip,.skrow')) return true;
     if (typeof t.onclick === 'function') return true;
-    if (t.style && t.style.cursor === 'pointer' && !t.classList.contains('tag')) return true;
+    try { if (getComputedStyle(t).cursor === 'pointer') return true; } catch (err) {}
     return false;
   }
   function clearPress() {
