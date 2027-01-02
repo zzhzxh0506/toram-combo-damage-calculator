@@ -83,6 +83,12 @@
   .vercur{font-size:11px;color:var(--dim);letter-spacing:.5px}
   button.verbtn{font-size:10.5px;padding:3px 10px;border-radius:999px;line-height:1.35;letter-spacing:.3px}
   button.verbtn.update{background:linear-gradient(180deg,#ff9cc6,#f06d9f);border-color:#ff8fbe;color:#fff;font-weight:700;box-shadow:0 6px 16px -8px rgba(242,109,159,.7)}
+  #tapTip{position:fixed;left:0;top:0;z-index:9999;max-width:min(88vw,360px);padding:9px 12px;border-radius:12px;
+    background:rgba(255,250,253,.98);border:1px solid #f3b8d0;box-shadow:0 10px 30px -10px rgba(180,70,120,.4);
+    color:#5a3a47;font-size:12px;line-height:1.65;letter-spacing:.2px;white-space:normal;word-break:break-word;text-align:left;
+    opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;pointer-events:none}
+  #tapTip.show{opacity:1;transform:translateY(0)}
+  [data-tip-active="1"]{outline:2px solid rgba(240,109,159,.55);outline-offset:2px;border-radius:6px}
   .spacer{flex:1}
   button{font-family:inherit;font-size:12.5px;color:var(--gold-2);cursor:pointer;transition:.18s;
     background:linear-gradient(180deg,#ffffff,#f2f6fd);border:1px solid var(--line-strong);
@@ -372,7 +378,7 @@
     <div class="eyebrow">TORAM ONLINE · COMBO</div>
     <h1>连击伤害计算器</h1>
     <div class="sub" id="dataversion">356 SKILLS</div>
-    <div class="verline"><span class="verdian"></span><span class="vercur" id="verCur">版本 v1.0.10</span><button id="btnCheckUpdate" class="verbtn" title="检查是否为最新版本">检查更新</button></div>
+    <div class="verline"><span class="verdian"></span><span class="vercur" id="verCur">版本 v1.0.11</span><button id="btnCheckUpdate" class="verbtn" title="检查是否为最新版本">检查更新</button></div>
   </div>
   <div class="spacer"></div>
   <button id="btnImport">导入存档 / 角色</button>
@@ -3035,8 +3041,8 @@ update();
 window.__calc = { get state() { return state; }, update, calcSlot, computeMP, evalFormula, SKILLS, BY_EN, prorationType, prorStep, BOSSES, chooseBoss, applyBoss, parseImport, charStats, get bossSel() { return bossSel; }, computeCombo, exportComboImage, exportCompareImage, addCompare, compareRows };
 
 /* ===== 版本检查与更新 ===== */
-const APP_VERSION = 10;
-const APP_LABEL = 'v1.0.10';
+const APP_VERSION = 11;
+const APP_LABEL = 'v1.0.11';
 const SITE_URL = 'https://zzhzxh0506.github.io/toram-combo-damage-calculator/';
 let latestVersionInfo = null, updateChecking = false;
 const verCurEl = document.getElementById('verCur');
@@ -3106,6 +3112,102 @@ if (btnCheckUpdate) {
   });
   setTimeout(() => checkUpdate(true), 800);
 }
+
+/* ===== 移动端触屏提示：轻点纯展示项 / 长按可交互项查看 title 说明 ===== */
+(function initTapTips() {
+  let tipEl = null, activeEl = null, pressTimer = null, pressEl = null, pressX = 0, pressY = 0;
+  let longFired = false, suppressEl = null, suppressUntil = 0, shownAt = 0;
+  function ensureTip() {
+    if (tipEl) return tipEl;
+    tipEl = document.createElement('div');
+    tipEl.id = 'tapTip';
+    tipEl.setAttribute('role', 'tooltip');
+    document.body.appendChild(tipEl);
+    return tipEl;
+  }
+  function hideTapTip() {
+    if (!tipEl) return;
+    tipEl.classList.remove('show');
+    if (activeEl) activeEl.removeAttribute('data-tip-active');
+    activeEl = null;
+  }
+  function showTapTip(target, text) {
+    if (!text) return;
+    ensureTip();
+    if (activeEl && activeEl !== target) activeEl.removeAttribute('data-tip-active');
+    activeEl = target;
+    target.setAttribute('data-tip-active', '1');
+    tipEl.textContent = text;
+    tipEl.classList.add('show');
+    const r = target.getBoundingClientRect();
+    const tw = tipEl.offsetWidth, th = tipEl.offsetHeight, gap = 8, pad = 10;
+    let x = r.left + r.width / 2 - tw / 2;
+    x = Math.max(pad, Math.min(window.innerWidth - tw - pad, x));
+    let y = r.top - th - gap;
+    if (y < pad) y = Math.min(window.innerHeight - th - pad, r.bottom + gap);
+    y = Math.max(pad, y);
+    tipEl.style.left = Math.round(x) + 'px';
+    tipEl.style.top = Math.round(y) + 'px';
+    shownAt = Date.now();
+  }
+  function isTipInteractive(t) {
+    if (t.closest('button,a,input,select,textarea,label,summary,option,[role="button"]')) return true;
+    if (typeof t.onclick === 'function') return true;
+    if (t.style && t.style.cursor === 'pointer' && !t.classList.contains('tag')) return true;
+    return false;
+  }
+  function clearPress() {
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    pressEl = null;
+  }
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    const t = e.target && e.target.closest ? e.target.closest('[title]') : null;
+    if (activeEl && t !== activeEl) hideTapTip();
+    if (!t || !(t.getAttribute('title') || '').trim()) return;
+    if (e.target.closest && e.target.closest('select,input,textarea')) return;
+    pressEl = t; pressX = e.clientX; pressY = e.clientY; longFired = false;
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      if (!pressEl) return;
+      longFired = true;
+      showTapTip(pressEl, pressEl.getAttribute('title'));
+      suppressEl = pressEl; suppressUntil = Date.now() + 600;
+      if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) {} }
+      pressTimer = null;
+    }, 420);
+  }, { passive: true });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' || !pressEl) return;
+    if (Math.hypot(e.clientX - pressX, e.clientY - pressY) > 9) clearPress();
+  }, { passive: true });
+  document.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse') return;
+    const wasLong = longFired;
+    const t = pressEl;
+    clearPress();
+    if (wasLong) { longFired = false; suppressEl = t; suppressUntil = Date.now() + 600; return; }
+    if (!t) return;
+    const text = (t.getAttribute('title') || '').trim();
+    if (!text || isTipInteractive(t)) return;
+    if (activeEl === t && tipEl && tipEl.classList.contains('show')) { hideTapTip(); return; }
+    showTapTip(t, text);
+    suppressEl = t; suppressUntil = Date.now() + 500;
+  }, { passive: true });
+  document.addEventListener('pointercancel', () => { clearPress(); longFired = false; }, { passive: true });
+  document.addEventListener('click', e => {
+    if (suppressEl && Date.now() < suppressUntil && suppressEl.contains(e.target)) {
+      e.preventDefault(); e.stopPropagation(); return;
+    }
+    const t = e.target && e.target.closest ? e.target.closest('[title]') : null;
+    if (!t || (activeEl && !activeEl.contains(e.target))) hideTapTip();
+  }, true);
+  document.addEventListener('contextmenu', e => {
+    if (activeEl && Date.now() - shownAt < 3500) e.preventDefault();
+  });
+  window.addEventListener('scroll', () => hideTapTip(), true);
+  window.addEventListener('resize', hideTapTip);
+})();
 </script>
 <script>
 (function(){
